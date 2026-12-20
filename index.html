@@ -296,6 +296,81 @@
   .box-duplo { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px 24px; }
   .box-linha { border-left: 5px solid var(--cor); padding-left: 12px; }
   .box-linha.vazio { --cor: var(--line); }
+
+  /* ===== Premiação nº 1000 (adição) ===== */
+  #premioModal {
+    position: fixed; inset: 0; z-index: 500;
+    background: rgba(0,0,0,.82);
+    display: none; align-items: center; justify-content: center;
+    padding: 16px; overflow: hidden;
+  }
+  #premioModal.on { display: flex; }
+  #premioCanvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 1;
+  }
+  .premio-card {
+    position: relative; z-index: 2;
+    width: min(100%, 540px);
+    background: #fff; border-radius: 22px; overflow: hidden;
+    box-shadow: 0 24px 80px rgba(0,0,0,.65);
+    text-align: center;
+    animation: premioEntra .4s cubic-bezier(.2,1.2,.3,1);
+  }
+  @keyframes premioEntra {
+    from { opacity: 0; transform: translateY(30px) scale(.94); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .premio-topo {
+    background: linear-gradient(135deg, #0b2a3f, #0a4a63);
+    color: #fff; padding: 26px 22px 22px; position: relative;
+  }
+  .premio-topo::after {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(420px 200px at 80% -20%, rgba(34,211,238,.4), transparent 60%);
+    pointer-events: none;
+  }
+  .premio-trofeu { font-size: 58px; line-height: 1; animation: trofeuGira 2.4s ease-in-out infinite; display: inline-block; }
+  @keyframes trofeuGira {
+    0%, 100% { transform: rotate(-8deg) scale(1); }
+    50% { transform: rotate(8deg) scale(1.12); }
+  }
+  .premio-topo h2 {
+    margin: 8px 0 0; font-family: "Barlow Condensed", sans-serif;
+    font-size: 36px; letter-spacing: .02em;
+  }
+  .premio-topo p { margin: 6px 0 0; opacity: .85; font-size: 15px; }
+  .premio-corpo { padding: 24px 22px 22px; }
+  .premio-rot {
+    color: #64748b; font-size: 13px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .08em;
+  }
+  .premio-nome {
+    font-family: "Barlow Condensed", sans-serif;
+    font-size: 50px; font-weight: 700; line-height: 1.05;
+    margin: 8px 0 6px;
+    color: #0891b2;
+    animation: nomePisca 1s ease-in-out infinite;
+  }
+  @keyframes nomePisca {
+    0%, 100% { opacity: 1; text-shadow: 0 0 0 rgba(8,145,178,0), 0 0 0 rgba(8,145,178,0); }
+    50% { opacity: .85; text-shadow: 0 0 18px rgba(8,145,178,.65), 0 0 36px rgba(34,211,238,.4); }
+  }
+  .premio-det { color: #33424e; font-size: 15px; line-height: 1.5; }
+  .premio-carro {
+    margin-top: 16px; background: #e7edf4; border-radius: 14px;
+    padding: 14px 16px; color: #0b1b2b; font-weight: 600; font-size: 15px; line-height: 1.45;
+  }
+  .premio-carro b { color: #0b1b2b; }
+  .premio-btn {
+    margin-top: 20px; width: 100%; border: 0; border-radius: 12px;
+    background: #0891b2; color: #fff;
+    font: 700 17px "Barlow", system-ui, sans-serif; padding: 15px; cursor: pointer;
+  }
+  .premio-btn.sec {
+    margin-top: 8px; background: #fff; color: #0b1b2b;
+    border: 1px solid #d3dee5; font-weight: 600; font-size: 15px; padding: 12px;
+  }
 </style>
 </head>
 <body>
@@ -361,6 +436,27 @@
       </button>
     </div>
     <div class="plm-corpo" id="plmCorpo"></div>
+  </div>
+</div>
+
+<!-- ============================================================
+     MODAL DE PREMIAÇÃO Nº 1000 (adição)
+     ============================================================ -->
+<div id="premioModal" role="dialog" aria-modal="true" aria-labelledby="premioTitulo">
+  <canvas id="premioCanvas"></canvas>
+  <div class="premio-card">
+    <div class="premio-topo">
+      <div class="premio-trofeu">🏆</div>
+      <h2 id="premioTitulo">LAVAGEM Nº 1000!</h2>
+      <p>O marco foi atingido. Tem premiação!</p>
+    </div>
+    <div class="premio-corpo">
+      <div class="premio-rot">Quem lavou o carro nº 1000</div>
+      <div class="premio-nome" id="premioNome">—</div>
+      <div class="premio-det" id="premioDet"></div>
+      <div class="premio-carro" id="premioCarro"></div>
+      <button type="button" class="premio-btn" id="premioFechar">Fechar</button>
+    </div>
   </div>
 </div>
 
@@ -508,7 +604,6 @@
     $("#atualizar").classList.add("gira");
     render();
     try {
-      // Busca lavagens e showroom em paralelo (showroom pode não existir, cai no catch)
       const [lavagens, showroom, pl, prox, bx, bx2, fl] = await Promise.all([
         buscar("lavagens"),
         buscar("showroom").catch(() => ({})),
@@ -520,7 +615,6 @@
       ]);
       planilha = planilhaDeHoje(pl);
       if (prox !== null) proximoManual = (prox && prox.nome) ? prox : null;
-      // só troca se a leitura deu certo: numa falha de rede, continua mostrando o último registro
       if (bx !== null) boxInfo.box1 = (bx && bx.nome) ? bx : null;
       if (bx2 !== null) boxInfo.box2 = (bx2 && bx2.nome) ? bx2 : null;
       salvarBoxLocal();
@@ -587,19 +681,12 @@
     return `<div class="mix">${partes}</div>`;
   }
 
-  // ============================================================
-  // ORDENAÇÃO DINÂMICA — quem tem mais carros no período fica no topo.
-  // ============================================================
   function nomesOrdenadosPorTotal() {
     const resumos = nomes.map((n) => ({ nome: n, total: resumoDoColaborador(n).total }));
     resumos.sort((a, b) => b.total - a.total);
     return resumos.map((r) => r.nome);
   }
 
-  // ============================================================
-  // IDAS AO SHOWROOM — agrupadas por dia, no período selecionado
-  // Retorno: { idasPorDia: { "2025-01-01": { Felipe: [{ts, detalhe}], ... } }, totalIdas }
-  // ============================================================
   function idasDoPeriodo() {
     const inicio = inicioDoPeriodo();
     const idasPorDia = {};
@@ -642,7 +729,6 @@
 
     const aviso = erro ? `<div class="msg err" style="margin-bottom:14px">${esc(erro)} Mostrando os últimos dados carregados.</div>` : "";
 
-    // Cartões ordenados dinamicamente
     const ordem = nomesOrdenadosPorTotal();
 
     const cartoes = ordem.map((n) => {
@@ -666,7 +752,6 @@
         </button>`;
     }).join("");
 
-    // ============ IDAS AO SHOWROOM (sanfona por dia) ============
     const { idasPorDia, totalIdas } = idasDoPeriodo();
     const diasIda = Object.keys(idasPorDia).sort().reverse();
 
@@ -761,7 +846,6 @@
     }).join("");
   }
 
-  // ===== Eventos =====
   document.querySelectorAll("#barra [data-p]").forEach((b) => {
     b.onclick = () => {
       periodo = b.dataset.p;
@@ -778,11 +862,6 @@
     if (e.key === "Escape" && colaboradorAberto) fecharModal();
   });
 
-  // ============================================================
-  // PLANILHA DO DIA — somente leitura. Vem do banco (/planilha) e só vale no dia
-  // em que foi colocada. O botão do topo só aparece se houver planilha de hoje.
-  // Status: o que foi marcado no controle vale; sem marcação, o chassi decide.
-  // ============================================================
   let planilha = [];
 
   function diaCalendario() {
@@ -867,7 +946,6 @@
     return new Date(a, m - 1, d).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
   }
 
-  // Mostra o botão só se houver planilha de hoje; se não houver, esconde (e fecha) tudo
   function atualizarPlanilha() {
     const tem = planilha.length > 0;
     $("#btnPlanilha").hidden = !tem;
@@ -880,15 +958,8 @@
   $("#plmFundo").addEventListener("click", (e) => { if (e.target.id === "plmFundo") $("#plmFundo").hidden = true; });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && planilhaAberta()) $("#plmFundo").hidden = true; });
 
-  // ============================================================
-  // PRÓXIMO A LAVAR e BOX — somente leitura (quem decide é o controle da lavagem)
-  // Automático: quem fez MENOS carros hoje (empate: quem lavou há mais tempo; faltosos ficam de fora).
-  // Manual (escolhido no controle): vale até uma nova lavagem ser registrada.
-  // ============================================================
   let proximoManual = null, boxInfo = { box1: null, box2: null }, faltasHoje = [];
 
-  // O último registro de limpeza do box fica na tela até que um novo seja registrado
-  // (guardado no banco e também neste aparelho, para aparecer mesmo sem conexão).
   function salvarBoxLocal() {
     try { localStorage.setItem("box-info:v1", JSON.stringify(boxInfo)); } catch (e) {}
   }
@@ -989,7 +1060,6 @@
 
   carregar();
 
-  // Espelho: a cada 15 s relê a planilha e as lavagens (status marcado no controle e chassis lavados)
   setInterval(async () => {
     if (!bruto) return;
     try {
@@ -1005,13 +1075,12 @@
       planilha = planilhaDeHoje(pl);
       bruto.lavagens = reindexar(lv);
       if (prox !== null) proximoManual = (prox && prox.nome) ? prox : null;
-      // só troca se a leitura deu certo: numa falha de rede, continua mostrando o último registro
       if (bx !== null) boxInfo.box1 = (bx && bx.nome) ? bx : null;
       if (bx2 !== null) boxInfo.box2 = (bx2 && bx2.nome) ? bx2 : null;
       salvarBoxLocal();
       faltasHoje = Object.values(fl || {}).map((f) => f && f.nome).filter(Boolean);
       atualizarPlanilha();
-      if (assinaturaLavagens() !== antes) render();      // mudou algum carro: redesenha o ranking também
+      if (assinaturaLavagens() !== antes) render();
       else { renderProximo(); renderBox(); }
     } catch (e) {}
   }, 15000);
@@ -1024,18 +1093,175 @@
       carregar();
     }
   }, 60000);
-  
+
+  // ============================================================
+  // PREMIAÇÃO Nº 1000 — confetes + nome piscando (adição)
+  // ============================================================
+  (function () {
+    "use strict";
+    var CHAVE = "lavagem:marco1000:avisado:v1";
+    var META = 1000;
+    var modal = document.getElementById("premioModal");
+    var canvas = document.getElementById("premioCanvas");
+    if (!modal || !canvas) return;
+
+    var FMT_HORA = new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" });
+    var FMT_DATA = new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO, weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+    function horaDe(ms) { return ms ? FMT_HORA.format(new Date(Number(ms))) : "—"; }
+    function dataLonga(ms) { return ms ? FMT_DATA.format(new Date(Number(ms))) : "—"; }
+
+    function contarAte1000(lavagens) {
+      var registros = [];
+      Object.keys(lavagens || {}).forEach(function (diaKey) {
+        var bloco = lavagens[diaKey] || {};
+        Object.keys(bloco).forEach(function (id) {
+          var r = bloco[id];
+          if (!r || !r.ts) return;
+          var ms = tsEmMs(r.ts);
+          if (ms === null) return;
+          registros.push({ diaKey: diaKey, id: id, r: r, ms: ms });
+        });
+      });
+      registros.sort(function (a, b) { return a.ms - b.ms; });
+      var validos = registros.filter(function (x) { return x.r && EQUIPE[x.r.nome]; });
+      if (validos.length < META) return null;
+      var marco = validos[META - 1];
+      return { total: validos.length, marco: marco, nome: marco.r.nome };
+    }
+
+    function jaAvisado() {
+      try { return !!localStorage.getItem(CHAVE); } catch (e) { return false; }
+    }
+
+    // ===== Confetes em canvas =====
+    var confetes = [];
+    var animando = false;
+    var ctx = canvas.getContext("2d");
+    var cores = ["#0891b2", "#22d3ee", "#facc15", "#f97316", "#ec4899", "#16a34a", "#ffffff"];
+
+    function ajustarCanvas() {
+      var dpr = window.devicePixelRatio || 1;
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      canvas.style.width = window.innerWidth + "px";
+      canvas.style.height = window.innerHeight + "px";
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function criarConfete() {
+      return {
+        x: Math.random() * window.innerWidth,
+        y: -20 - Math.random() * window.innerHeight * 0.3,
+        w: 6 + Math.random() * 8,
+        h: 8 + Math.random() * 10,
+        vx: (Math.random() - 0.5) * 2.2,
+        vy: 2 + Math.random() * 3.5,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.25,
+        cor: cores[Math.floor(Math.random() * cores.length)]
+      };
+    }
+
+    function iniciarConfetes() {
+      ajustarCanvas();
+      confetes = [];
+      for (var i = 0; i < 160; i++) confetes.push(criarConfete());
+      if (animando) return;
+      animando = true;
+      requestAnimationFrame(loop);
+    }
+
+    function loop() {
+      if (!animando) return;
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      var w = window.innerWidth, h = window.innerHeight;
+      for (var i = 0; i < confetes.length; i++) {
+        var c = confetes[i];
+        c.x += c.vx;
+        c.y += c.vy;
+        c.rot += c.vrot;
+        if (c.y > h + 20) {
+          confetes[i] = criarConfete();
+          confetes[i].y = -20;
+          continue;
+        }
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.rot);
+        ctx.fillStyle = c.cor;
+        ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+        ctx.restore();
+      }
+      requestAnimationFrame(loop);
+    }
+
+    function pararConfetes() {
+      animando = false;
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    }
+
+    window.addEventListener("resize", function () {
+      if (animando) ajustarCanvas();
+    });
+
+    function mostrarPremio(info) {
+      var r = info.marco.r;
+      document.getElementById("premioNome").textContent = info.nome;
+      document.getElementById("premioDet").innerHTML =
+        "Data: <b>" + esc(dataLonga(info.marco.ms)) + "</b> às <b>" + esc(horaDe(info.marco.ms)) + "</b><br>" +
+        "Total de lavagens registradas: <b>" + info.total + "</b>";
+      document.getElementById("premioCarro").innerHTML =
+        "🚗 <b>" + esc(r.carro || "Modelo não informado") + "</b>" +
+        (r.placa ? " · Placa/Chassi: <b>" + esc(String(r.placa).toUpperCase()) + "</b>" : "") +
+        (r.cor ? " · Cor: <b>" + esc(r.cor) + "</b>" : "") +
+        (r.tipo ? " · Setor: <b>" + esc(nomeDoTipo(r.tipo)) + "</b>" : "");
+      modal.classList.add("on");
+      iniciarConfetes();
+
+      try {
+        localStorage.setItem(CHAVE, JSON.stringify({
+          nome: info.nome, ts: info.marco.ms, id: info.marco.id, diaKey: info.marco.diaKey
+        }));
+      } catch (e) {}
+    }
+
+    function verificar() {
+      if (jaAvisado()) return;
+      fetch(DB + "/lavagens.json?_=" + Date.now(), { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (dados) {
+          if (!dados) return;
+          var info = contarAte1000(dados);
+          if (info) mostrarPremio(info);
+        })
+        .catch(function () {});
+    }
+
+    document.getElementById("premioFechar").addEventListener("click", function () {
+      modal.classList.remove("on");
+      pararConfetes();
+    });
+    modal.addEventListener("click", function (e) {
+      if (e.target === modal) { modal.classList.remove("on"); pararConfetes(); }
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && modal.classList.contains("on")) {
+        modal.classList.remove("on");
+        pararConfetes();
+      }
+    });
+
+    verificar();
+    setInterval(verificar, 30000);
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") verificar();
+    });
+  })();
 </script>
+
 <!-- ============================================================
-     BLOCO "CADASTRAR VEÍCULO" (v2) - para o PAINEL DA LAVAGEM dos colaboradores
-     Cole ANTES da tag de fechamento do body, depois do script do painel.
-     - O botão "Cadastrar veículo" aparece quando alguém foi liberado no Controle da Lavagem.
-     - Aba "Cadastrar": todos os tipos (Carro novo, Oficina, Test drive, Showroom, Outros),
-       modelo, chassi, cor (toque na cor), marcadores do carro novo, observação,
-       foto do carro no box (oficina) e câmera para foto da avaria (antes ou depois da lavagem).
-       A chave NÃO é pedida no cadastro.
-     - Aba "Carros de oficina": o colaborador toca em "Pronto", diz onde / com quem está a chave
-       (foto da chave opcional) e o carro vai para concluído, igual ao Controle da Lavagem.
+     BLOCO "CADASTRAR VEÍCULO" (v2)
      ============================================================ -->
 <style>
   .cad-abrir { width: 100%; margin: 0 0 16px; padding: 16px 18px; border: 0; border-radius: 16px; background: var(--accent); color: var(--on-accent); font: 700 22px var(--font-d); letter-spacing: .01em; cursor: pointer; box-shadow: var(--sombra); display: flex; align-items: center; justify-content: center; gap: 10px; }
@@ -1134,12 +1360,11 @@
     ];
     var liberados = [];
     var gravando = false;
-    var painel = null; // controle da janela aberta
+    var painel = null;
 
     function norm(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); }
     function novoId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
-    // ---------- Banco principal ----------
     async function bd(metodo, caminho, corpo) {
       var r;
       try {
@@ -1150,7 +1375,6 @@
       return r.json();
     }
 
-    // ---------- Fotos ----------
     function comprimir(arquivo, max, qualidade) {
       return new Promise(function (resolve, reject) {
         var img = new Image();
@@ -1180,7 +1404,6 @@
       if (!r.ok) throw new Error("Erro do banco das avarias (" + r.status + ").");
     }
 
-    // ---------- Janelas pequenas ----------
     function janela(html) {
       var f = document.createElement("div");
       f.className = "cdm-fundo cdm-alto";
@@ -1201,7 +1424,6 @@
       });
     }
 
-    // Janela de "Pronto": onde / com quem está a chave (obrigatório) + foto da chave (opcional)
     function dialogoPronto(r) {
       return new Promise(function (resolve) {
         var chave = r.chave || "", foto = "";
@@ -1259,7 +1481,6 @@
       });
     }
 
-    // ---------- Botão do painel ----------
     function garantirBotao() {
       var caixa = document.getElementById("cadBox");
       if (!caixa) {
@@ -1297,7 +1518,6 @@
       return lista;
     }
 
-    // ---------- Janela principal ----------
     function abrirJanela() {
       if (!liberados.length || document.getElementById("cdmFundo")) return;
       var lembrado = "";
@@ -1370,7 +1590,6 @@
       function mostrarErro(msg) { var e = q("#cdmErro"); e.textContent = msg; e.classList.add("on"); e.scrollIntoView({ block: "nearest" }); }
       function limparErro() { q("#cdmErro").classList.remove("on"); }
 
-      // ----- Abas -----
       function desenharOficina() {
         var todos = oficinaDeHoje();
         var em = todos.filter(function (r) { return !r.concluidoTs; });
@@ -1438,7 +1657,6 @@
       });
       desenharOficina();
 
-      // ----- Formulário -----
       function pintarNomes() { fundo.querySelectorAll("#cdmNomes [data-n]").forEach(function (b) { b.classList.toggle("on", b.dataset.n === nome); }); }
       function pintarTipos() {
         fundo.querySelectorAll("#cdmTipos [data-t]").forEach(function (b) { b.classList.toggle("on", b.dataset.t === tipoSel); });
@@ -1492,7 +1710,6 @@
       q("#cdmCancelar").onclick = function () { fechar(); };
       fundo.addEventListener("click", function (e) { if (e.target === fundo) fechar(); });
 
-      // ----- Salvar -----
       q("#cdmSalvar").onclick = async function () {
         if (gravando) return;
         limparErro();
@@ -1513,7 +1730,7 @@
           if (comoOutros) tipoFinal = "outros";
         }
 
-        var agora = Date.now(); // a contagem começa no toque em Salvar
+        var agora = Date.now();
         var btn = q("#cdmSalvar");
         gravando = true; btn.disabled = true;
         var extra = {};
