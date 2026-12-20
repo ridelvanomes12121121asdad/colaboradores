@@ -1024,6 +1024,554 @@
       carregar();
     }
   }, 60000);
+  
 </script>
+<!-- ============================================================
+     BLOCO "CADASTRAR VEÍCULO" (v2) - para o PAINEL DA LAVAGEM dos colaboradores
+     Cole ANTES da tag de fechamento do body, depois do script do painel.
+     - O botão "Cadastrar veículo" aparece quando alguém foi liberado no Controle da Lavagem.
+     - Aba "Cadastrar": todos os tipos (Carro novo, Oficina, Test drive, Showroom, Outros),
+       modelo, chassi, cor (toque na cor), marcadores do carro novo, observação,
+       foto do carro no box (oficina) e câmera para foto da avaria (antes ou depois da lavagem).
+       A chave NÃO é pedida no cadastro.
+     - Aba "Carros de oficina": o colaborador toca em "Pronto", diz onde / com quem está a chave
+       (foto da chave opcional) e o carro vai para concluído, igual ao Controle da Lavagem.
+     ============================================================ -->
+<style>
+  .cad-abrir { width: 100%; margin: 0 0 16px; padding: 16px 18px; border: 0; border-radius: 16px; background: var(--accent); color: var(--on-accent); font: 700 22px var(--font-d); letter-spacing: .01em; cursor: pointer; box-shadow: var(--sombra); display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .cad-abrir:active { transform: scale(.985); }
+  .cad-abrir small { font: 500 13px var(--font-b); opacity: .9; }
+  .cdm-fundo { position: fixed; inset: 0; z-index: 120; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; }
+  .cdm-fundo.cdm-alto { z-index: 130; }
+  .cdm { width: 100%; max-width: 560px; max-height: 94vh; max-height: 94dvh; background: var(--panel); color: var(--ink); border-radius: 22px 22px 0 0; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 -10px 50px rgba(0,0,0,.4); }
+  .cdm-topo { padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 12px; flex: none; }
+  .cdm-topo h3 { margin: 0; font: 700 26px/1 var(--font-d); }
+  .cdm-topo button { margin-left: auto; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); font-size: 18px; cursor: pointer; }
+  .cdm-abas { display: flex; gap: 4px; margin: 12px 16px 0; padding: 4px; background: var(--soft); border-radius: 14px; flex: none; }
+  .cdm-abas button { flex: 1; border: 0; background: transparent; color: var(--mut); font: 600 15px var(--font-b); padding: 11px 8px; border-radius: 11px; cursor: pointer; }
+  .cdm-abas button.on { background: var(--panel); color: var(--accent); box-shadow: 0 1px 3px rgba(0,0,0,.16); }
+  .cdm-corpo { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 20px calc(20px + env(safe-area-inset-bottom, 0)); }
+  .cdm-rot { display: block; font-size: 14px; font-weight: 700; margin: 18px 0 8px; }
+  .cdm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cdm-chips button { border: 2px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 99px; padding: 10px 16px; font: 600 16px var(--font-b); cursor: pointer; }
+  .cdm-chips button.on { border-color: var(--c, var(--accent)); background: color-mix(in srgb, var(--c, var(--accent)) 14%, var(--panel)); color: var(--c, var(--accent)); font-weight: 700; }
+  .cdm-tipos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cdm-tipos button { border: 2px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 14px; padding: 14px 8px; font: 700 19px var(--font-d); cursor: pointer; }
+  .cdm-tipos button.on { border-color: var(--c); background: var(--c); color: #fff; }
+  .cdm input[type=text] { width: 100%; padding: 14px; border: 2px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); font: 600 18px var(--font-b); }
+  .cdm input.placa { font-size: 30px; font-weight: 700; letter-spacing: .2em; text-align: center; text-transform: uppercase; }
+  .cdm-cores button { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; font-size: 15px; }
+  .cdm-cores .bol { width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(128,128,128,.5); flex: none; }
+  .cdm-marc { display: grid; gap: 10px; }
+  .cdm-marc button { display: flex; align-items: center; gap: 12px; text-align: left; border: 2px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 12px; padding: 13px 14px; font: 700 16px var(--font-b); cursor: pointer; }
+  .cdm-marc button .cx { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--line); flex: none; }
+  .cdm-marc button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel)); }
+  .cdm-marc button.on .cx { background: var(--accent); border-color: var(--accent); }
+  .cdm-foto { background: var(--soft); border-radius: 14px; padding: 12px; }
+  .cdm-btn-foto { width: 100%; min-height: 58px; border: 0; border-radius: 12px; background: #b45309; color: #fff; font: 700 18px var(--font-b); cursor: pointer; }
+  .cdm-momento { display: none; gap: 8px; margin-top: 10px; }
+  .cdm-momento.on { display: flex; }
+  .cdm-momento button { flex: 1; padding: 11px 6px; border: 2px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink); font: 700 15px var(--font-b); cursor: pointer; }
+  .cdm-momento button.on { border-color: #b45309; color: #b45309; background: color-mix(in srgb, #b45309 14%, var(--panel)); }
+  .cdm-galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; margin-top: 10px; }
+  .cdm-galeria:empty { display: none; }
+  .cdm-gf { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; border: 2px solid var(--line); }
+  .cdm-gf img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cdm-gf button { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: rgba(179,56,44,.92); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+  .cdm-status { margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--mut); }
+  .cdm-status:empty { display: none; }
+  .cdm-erro { display: none; margin-top: 14px; padding: 12px 14px; border-radius: 12px; border: 1px dashed #b3382c; color: #b3382c; font-weight: 600; }
+  .cdm-erro.on { display: block; }
+  .cdm-salvar { width: 100%; margin-top: 20px; padding: 18px; border: 0; border-radius: 14px; background: var(--accent); color: var(--on-accent); font: 700 24px var(--font-d); cursor: pointer; }
+  .cdm-salvar.verde { background: #16a34a; color: #fff; }
+  .cdm-salvar.perigo { background: #b3382c; color: #fff; }
+  .cdm-salvar:disabled { opacity: .5; }
+  .cdm-cancelar { width: 100%; margin-top: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: transparent; color: var(--ink); font: 600 17px var(--font-b); cursor: pointer; }
+  .cdm-sec { margin-top: 16px; }
+  .cdm-sec h4 { margin: 0 0 8px; font: 700 22px var(--font-d); display: flex; justify-content: space-between; align-items: baseline; }
+  .cdm-sec h4 small { font: 600 14px var(--font-b); color: var(--mut); }
+  .cdm-car { background: var(--soft); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; border-left: 6px solid var(--c, var(--accent)); }
+  .cdm-car .l1 { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .cdm-car .pl { font: 700 24px var(--font-d); letter-spacing: .05em; }
+  .cdm-car .inf { color: var(--mut); font-size: 14px; }
+  .cdm-car .marcas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .cdm-car .marcas span { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: var(--panel); color: var(--mut); border: 1px solid var(--line); }
+  .cdm-car .marcas span.ok { background: #dcfce7; color: #166534; border-color: #dcfce7; }
+  .cdm-car .marcas span.em { background: #fef3c7; color: #92400e; border-color: #fef3c7; }
+  .cdm-car .marcas span.ch { background: #e0e7ff; color: #3730a3; border-color: #e0e7ff; }
+  .cdm-car .acao { margin-top: 10px; display: flex; gap: 8px; }
+  .cdm-car .acao button { flex: 1; min-height: 46px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel); color: var(--ink); font: 700 16px var(--font-b); cursor: pointer; }
+  .cdm-car .acao button.pronto { background: #16a34a; border-color: #16a34a; color: #fff; }
+  .cdm-vazio { color: var(--mut); padding: 10px 2px; }
+  @media (min-width: 600px) { .cdm-fundo { align-items: center; padding: 16px; } .cdm { border-radius: 22px; } }
+</style>
+<script>
+(function () {
+  try {
+    var AV_DB = "https://bloqueio-de-cassinos-default-rtdb.asia-southeast1.firebasedatabase.app";
+    var MAX_AV = 12;
+    var LOCAIS_CHAVE = ["Consultor Saulo", "Consultora Creudi", "Consultor Lucas", "Consultora Elizangela", "Quadro de garantia"];
+    var MODELOS_BYD = [
+      "Dolphin Mini", "Dolphin", "Dolphin Surf", "Dolphin SE", "Dolphin Plus", "Dolphin GS",
+      "Dolphin G DM-i", "Song Pro", "Song Plus", "Song Ultra", "Seal", "Seal U", "Seal U DM-i",
+      "Seal 6 DM-i", "Seal 6 DM-i Touring", "Sealion 5 DM-i", "Sealion 7", "Sealion 08",
+      "Atto 2", "Atto 2 DM-i", "Atto 3", "Atto 3 EVO", "Atto 8", "Yuan Plus", "Yuan Pro",
+      "Yuan", "Han", "Han EV", "Han DM-i", "Han L", "King", "Shark", "Tang", "Tan", "Qin L",
+      "Song L", "Song MAX DM-i", "Song Ultra DM-i", "Song Ultra EV", "Song Pro Flex",
+      "Ocean-V Concept", "Xia DM-i", "Datang EV", "Dahan EV"
+    ];
+    var CORES_CARRO = [
+      { n: "Branco", c: "#ffffff" }, { n: "Preto", c: "#111111" }, { n: "Prata", c: "#c0c0c0" },
+      { n: "Cinza", c: "#6b7280" }, { n: "Azul", c: "#2563eb" }, { n: "Vermelho", c: "#dc2626" },
+      { n: "Vinho", c: "#7f1d1d" }, { n: "Verde", c: "#16a34a" }, { n: "Amarelo", c: "#facc15" },
+      { n: "Laranja", c: "#f97316" }, { n: "Marrom", c: "#78350f" }, { n: "Bege", c: "#e7d3b3" },
+      { n: "Dourado", c: "#b8860b" }, { n: "Rosa", c: "#ec4899" }
+    ];
+    var ORDEM_TIPOS = ["novo", "of", "teste", "show", "outros"];
+    var MARCADORES = [
+      { k: "pelicula", t: "Carro para película" }, { k: "polimento", t: "Carro para polimento" },
+      { k: "foraListagem", t: "Carro fora da listagem" }, { k: "substituido", t: "Carro substituído" }
+    ];
+    var liberados = [];
+    var gravando = false;
+    var painel = null; // controle da janela aberta
+
+    function norm(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); }
+    function novoId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+    // ---------- Banco principal ----------
+    async function bd(metodo, caminho, corpo) {
+      var r;
+      try {
+        r = await fetch(DB + "/" + caminho + ".json", { method: metodo, headers: { "Content-Type": "application/json" }, body: corpo ? JSON.stringify(corpo) : undefined, cache: "no-store" });
+      } catch (e) { throw new Error("Sem conexão com o banco de dados."); }
+      if (r.status === 401 || r.status === 403) throw new Error("O banco recusou a gravação. Confira as regras do Firebase.");
+      if (!r.ok) throw new Error("Erro do banco de dados (" + r.status + ").");
+      return r.json();
+    }
+
+    // ---------- Fotos ----------
+    function comprimir(arquivo, max, qualidade) {
+      return new Promise(function (resolve, reject) {
+        var img = new Image();
+        var url = URL.createObjectURL(arquivo);
+        img.onload = function () {
+          var f = Math.min(1, max / Math.max(img.width, img.height));
+          var c = document.createElement("canvas");
+          c.width = Math.round(img.width * f); c.height = Math.round(img.height * f);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          resolve(c.toDataURL("image/jpeg", qualidade));
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("Não consegui abrir a foto.")); };
+        img.src = url;
+      });
+    }
+
+    async function enviarAvaria(idAvaria, base, extras) {
+      var url = AV_DB + "/avarias/" + idAvaria + ".json";
+      async function colocar(corpo) {
+        try { return await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }); }
+        catch (e) { throw new Error("Sem conexão com o banco das avarias."); }
+      }
+      var r = await colocar(Object.assign({}, base, extras));
+      if (r.status === 400 || r.status === 401 || r.status === 403) r = await colocar(base);
+      if (r.status === 401 || r.status === 403) throw new Error("O banco das avarias recusou a gravação. Confira as regras do Firebase.");
+      if (!r.ok) throw new Error("Erro do banco das avarias (" + r.status + ").");
+    }
+
+    // ---------- Janelas pequenas ----------
+    function janela(html) {
+      var f = document.createElement("div");
+      f.className = "cdm-fundo cdm-alto";
+      f.innerHTML = '<div class="cdm" role="dialog" aria-modal="true"><div class="cdm-corpo">' + html + '</div></div>';
+      document.body.appendChild(f);
+      return f;
+    }
+
+    function perguntar(titulo, texto, ok, nao) {
+      return new Promise(function (resolve) {
+        var f = janela('<h3 style="margin:10px 0 6px;font:700 24px var(--font-d)">' + esc(titulo) + '</h3><p style="margin:0 0 6px;font-size:17px">' + esc(texto) + '</p>' +
+          '<button type="button" class="cdm-salvar" id="pgOk" style="margin-top:14px">' + esc(ok) + '</button>' +
+          '<button type="button" class="cdm-cancelar" id="pgNao">' + esc(nao) + '</button>');
+        var abriu = Date.now();
+        var fim = function (v) { if (Date.now() - abriu < 350) return; f.remove(); resolve(v); };
+        f.querySelector("#pgOk").onclick = function () { fim(true); };
+        f.querySelector("#pgNao").onclick = function () { fim(false); };
+      });
+    }
+
+    // Janela de "Pronto": onde / com quem está a chave (obrigatório) + foto da chave (opcional)
+    function dialogoPronto(r) {
+      return new Promise(function (resolve) {
+        var chave = r.chave || "", foto = "";
+        var outroAtual = chave && LOCAIS_CHAVE.indexOf(chave) < 0 ? chave : "";
+        var modoOutro = !!outroAtual;
+        var f = janela(
+          '<h3 style="margin:10px 0 4px;font:700 26px var(--font-d)">Carro pronto · ' + esc(r.placa) + '</h3>' +
+          '<p style="margin:0;color:var(--mut)">Com quem ou onde ficou a chave?</p>' +
+          '<div class="cdm-chips" id="pnLocais" style="margin-top:12px">' +
+            LOCAIS_CHAVE.map(function (l) { return '<button type="button" data-l="' + esc(l) + '" class="' + (chave === l ? "on" : "") + '">' + esc(l) + '</button>'; }).join("") +
+            '<button type="button" id="pnOutro" class="' + (modoOutro ? "on" : "") + '">Outro…</button>' +
+          '</div>' +
+          '<input type="text" id="pnTexto" placeholder="Com quem ou onde deixou a chave?" value="' + esc(outroAtual) + '" autocomplete="off" style="display:' + (modoOutro ? "block" : "none") + ';margin-top:10px">' +
+          '<span class="cdm-rot">Foto da chave (opcional)</span>' +
+          '<input type="file" id="pnArq" accept="image/*" capture="environment" style="display:none">' +
+          '<button type="button" class="cdm-btn-foto" id="pnFoto">📷 Tirar foto da chave</button>' +
+          '<div class="cdm-galeria" id="pnGal"></div>' +
+          '<div class="cdm-erro" id="pnErro"></div>' +
+          '<button type="button" class="cdm-salvar verde" id="pnOk">✔ Marcar como pronto</button>' +
+          '<button type="button" class="cdm-cancelar" id="pnNao">Cancelar</button>');
+        var q = function (s) { return f.querySelector(s); };
+        var abriu = Date.now();
+        var fim = function (v) { if (Date.now() - abriu < 350) return; f.remove(); resolve(v); };
+        var botoes = f.querySelectorAll("[data-l]");
+        botoes.forEach(function (b) {
+          b.onclick = function () {
+            chave = b.dataset.l; modoOutro = false; q("#pnTexto").style.display = "none";
+            botoes.forEach(function (x) { x.classList.toggle("on", x === b); });
+            q("#pnOutro").classList.remove("on");
+          };
+        });
+        q("#pnOutro").onclick = function () {
+          modoOutro = true; chave = "";
+          botoes.forEach(function (x) { x.classList.remove("on"); });
+          q("#pnOutro").classList.add("on");
+          q("#pnTexto").style.display = "block"; q("#pnTexto").focus();
+        };
+        function galeria() {
+          q("#pnGal").innerHTML = foto ? '<div class="cdm-gf"><img src="' + foto + '" alt="Foto da chave"><button type="button" aria-label="Remover foto">×</button></div>' : "";
+          var x = q("#pnGal").querySelector("button");
+          if (x) x.onclick = function () { foto = ""; galeria(); };
+        }
+        q("#pnFoto").onclick = function () { q("#pnArq").click(); };
+        q("#pnArq").onchange = async function () {
+          var a = q("#pnArq").files[0]; q("#pnArq").value = "";
+          if (!a) return;
+          try { foto = await comprimir(a, 900, 0.62); galeria(); } catch (e) { toast("Não consegui ler a foto"); }
+        };
+        q("#pnNao").onclick = function () { fim(null); };
+        q("#pnOk").onclick = function () {
+          var final = modoOutro ? q("#pnTexto").value.trim() : chave;
+          if (!final) { q("#pnErro").textContent = "Escolha com quem ou onde ficou a chave."; q("#pnErro").classList.add("on"); return; }
+          fim({ chave: final, foto: foto });
+        };
+      });
+    }
+
+    // ---------- Botão do painel ----------
+    function garantirBotao() {
+      var caixa = document.getElementById("cadBox");
+      if (!caixa) {
+        var barra = document.getElementById("barra");
+        if (!barra) return;
+        caixa = document.createElement("div");
+        caixa.id = "cadBox";
+        barra.parentNode.insertBefore(caixa, barra);
+      }
+      if (!liberados.length) { caixa.innerHTML = ""; return; }
+      if (!caixa.firstChild) {
+        caixa.innerHTML = '<button type="button" class="cad-abrir" id="cadAbrir">＋ Cadastrar veículo <small>Cadastro e carros prontos</small></button>';
+        caixa.querySelector("#cadAbrir").onclick = abrirJanela;
+      }
+    }
+
+    async function lerLiberados() {
+      try {
+        var r = await fetch(DB + "/planilha/cadastro.json?_=" + Date.now(), { cache: "no-store" });
+        if (!r.ok) return;
+        var j = await r.json();
+        liberados = (j && Array.isArray(j.nomes)) ? j.nomes.filter(function (n) { return EQUIPE[n]; }) : [];
+        garantirBotao();
+        if (!liberados.length && painel) painel.fechar(true);
+      } catch (e) {}
+    }
+
+    function oficinaDeHoje() {
+      var lista = [];
+      if (!bruto) return lista;
+      var dia = hojeOperacional();
+      var regs = bruto.lavagens[dia] || {};
+      Object.keys(regs).forEach(function (id) { var r = regs[id]; if (r && r.tipo === "of") lista.push(Object.assign({ id: id, dia: dia }, r)); });
+      lista.sort(function (a, b) { return (tsEmMs(b.ts) || 0) - (tsEmMs(a.ts) || 0); });
+      return lista;
+    }
+
+    // ---------- Janela principal ----------
+    function abrirJanela() {
+      if (!liberados.length || document.getElementById("cdmFundo")) return;
+      var lembrado = "";
+      try { lembrado = localStorage.getItem("cadastro-nome:v1") || ""; } catch (e) {}
+      var nome = liberados.indexOf(lembrado) >= 0 ? lembrado : (liberados.length === 1 ? liberados[0] : "");
+      var tipoSel = "", corSel = "", momento = "entrada", fotosAv = [], fotoBox = "";
+      var marc = { pelicula: false, polimento: false, foraListagem: false, substituido: false };
+      var sessao = Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+
+      var fundo = document.createElement("div");
+      fundo.className = "cdm-fundo";
+      fundo.id = "cdmFundo";
+      fundo.innerHTML =
+        '<div class="cdm" role="dialog" aria-modal="true" aria-labelledby="cdmTitulo">' +
+          '<div class="cdm-topo"><h3 id="cdmTitulo">Veículos</h3><button type="button" id="cdmX" aria-label="Fechar">✕</button></div>' +
+          '<div class="cdm-abas"><button type="button" data-aba="cad" class="on">Cadastrar</button><button type="button" data-aba="of" id="cdmAbaOf">Carros de oficina</button></div>' +
+          '<div class="cdm-corpo" id="cdmAbaCad">' +
+            '<span class="cdm-rot" style="margin-top:10px">Quem está cadastrando?</span>' +
+            '<div class="cdm-chips" id="cdmNomes">' +
+              liberados.map(function (n) { return '<button type="button" data-n="' + esc(n) + '" style="--c:' + EQUIPE[n] + '">' + esc(n) + '</button>'; }).join("") +
+            '</div>' +
+            '<span class="cdm-rot">Tipo do veículo</span>' +
+            '<div class="cdm-tipos" id="cdmTipos">' +
+              ORDEM_TIPOS.map(function (k) { return '<button type="button" data-t="' + k + '" style="--c:' + COR_TIPO[k] + '">' + esc(TIPOS[k]) + '</button>'; }).join("") +
+            '</div>' +
+            '<span class="cdm-rot">Modelo do carro</span>' +
+            '<input type="text" id="cdmCarro" list="cdmModelos" placeholder="Digite ou escolha o modelo…" autocomplete="off" spellcheck="false">' +
+            '<datalist id="cdmModelos">' + MODELOS_BYD.map(function (m) { return '<option value="' + esc(m) + '"></option>'; }).join("") + '</datalist>' +
+            '<span class="cdm-rot">Placa ou chassi</span>' +
+            '<input type="text" id="cdmPlaca" class="placa" maxlength="7" autocomplete="off" autocapitalize="characters">' +
+            '<span class="cdm-rot">Cor do veículo</span>' +
+            '<div class="cdm-chips cdm-cores" id="cdmCores">' +
+              CORES_CARRO.map(function (c) { return '<button type="button" data-c="' + esc(c.n) + '"><span class="bol" style="background:' + c.c + '"></span>' + esc(c.n) + '</button>'; }).join("") +
+            '</div>' +
+            '<div id="cdmMarcBox" style="display:none"><span class="cdm-rot">Carro novo</span><div class="cdm-marc" id="cdmMarc">' +
+              MARCADORES.map(function (m) { return '<button type="button" data-m="' + m.k + '"><span class="cx"></span>' + esc(m.t) + '</button>'; }).join("") +
+            '</div></div>' +
+            '<span class="cdm-rot">Observação (opcional)</span>' +
+            '<input type="text" id="cdmObs" placeholder="Ex: película, polimento, detalhes…" autocomplete="off">' +
+            '<div id="cdmBoxFoto" style="display:none"><span class="cdm-rot">Foto do carro no box (opcional)</span><div class="cdm-foto">' +
+              '<input type="file" id="cdmArqBox" accept="image/*" capture="environment" style="display:none">' +
+              '<button type="button" class="cdm-btn-foto" id="cdmBtnBox">📷 Tirar foto do carro no box</button>' +
+              '<div class="cdm-galeria" id="cdmGalBox"></div></div></div>' +
+            '<span class="cdm-rot">Foto de avaria (opcional)</span>' +
+            '<div class="cdm-foto">' +
+              '<input type="file" id="cdmArqAv" accept="image/*" capture="environment" multiple style="display:none">' +
+              '<button type="button" class="cdm-btn-foto" id="cdmBtnAv">📷 Tirar foto da avaria</button>' +
+              '<div class="cdm-momento" id="cdmMomento"><button type="button" data-mo="entrada" class="on">Antes da lavagem</button><button type="button" data-mo="saida">Depois da lavagem</button></div>' +
+              '<div class="cdm-galeria" id="cdmGalAv"></div>' +
+              '<div class="cdm-status" id="cdmStatusAv"></div>' +
+            '</div>' +
+            '<div class="cdm-erro" id="cdmErro"></div>' +
+            '<button type="button" class="cdm-salvar" id="cdmSalvar">Salvar veículo</button>' +
+            '<button type="button" class="cdm-cancelar" id="cdmCancelar">Cancelar</button>' +
+          '</div>' +
+          '<div class="cdm-corpo" id="cdmAbaOfCorpo" style="display:none"></div>' +
+        '</div>';
+      document.body.appendChild(fundo);
+      document.body.classList.add("trava");
+
+      var q = function (s) { return fundo.querySelector(s); };
+      var abriu = Date.now();
+      function fechar(forcar) {
+        if (!forcar && Date.now() - abriu < 300) return;
+        fundo.remove();
+        document.body.classList.remove("trava");
+        painel = null;
+      }
+      painel = { fechar: fechar };
+      function mostrarErro(msg) { var e = q("#cdmErro"); e.textContent = msg; e.classList.add("on"); e.scrollIntoView({ block: "nearest" }); }
+      function limparErro() { q("#cdmErro").classList.remove("on"); }
+
+      // ----- Abas -----
+      function desenharOficina() {
+        var todos = oficinaDeHoje();
+        var em = todos.filter(function (r) { return !r.concluidoTs; });
+        var ok = todos.filter(function (r) { return r.concluidoTs; });
+        q("#cdmAbaOf").textContent = "Carros de oficina" + (em.length ? " (" + em.length + ")" : "");
+        var card = function (r, c) {
+          var info = [r.carro, r.cor].filter(Boolean).join(" · ") || "—";
+          var marcas = [];
+          marcas.push(r.concluidoTs ? '<span class="ok">✔ Pronto ' + esc(hora(r.concluidoTs)) + '</span>' : '<span class="em">Em andamento</span>');
+          if (r.chave) marcas.push('<span class="ch">🔑 ' + esc(r.chave) + '</span>');
+          if (r.observacao) marcas.push('<span>' + esc(r.observacao) + '</span>');
+          return '<div class="cdm-car" style="--c:' + c + '"><div class="l1"><span class="pl">' + esc(r.placa) + '</span><span class="inf">' + esc(info) + ' · ' + esc(hora(r.ts)) + ' · ' + esc(r.nome || "") + '</span></div>' +
+            '<div class="marcas">' + marcas.join("") + '</div>' +
+            '<div class="acao">' + (r.concluidoTs
+              ? '<button type="button" data-reabrir="' + r.id + '">↺ Reabrir</button>'
+              : '<button type="button" class="pronto" data-pronto="' + r.id + '">✔ Pronto</button>') + '</div></div>';
+        };
+        var sec = function (t, lista, c, vazio) {
+          return '<div class="cdm-sec"><h4>' + t + '<small>' + lista.length + (lista.length === 1 ? " carro" : " carros") + '</small></h4>' +
+            (lista.length ? lista.map(function (r) { return card(r, c); }).join("") : '<div class="cdm-vazio">' + vazio + '</div>') + '</div>';
+        };
+        var corpo = q("#cdmAbaOfCorpo");
+        corpo.innerHTML = bruto
+          ? sec("Em andamento", em, "#b3382c", "Nenhum carro de oficina em andamento") + sec("Prontos hoje", ok, "#16a34a", "Nenhum carro pronto ainda")
+          : '<div class="cdm-vazio">Carregando…</div>';
+        corpo.querySelectorAll("[data-pronto]").forEach(function (b) { b.onclick = function () { marcarPronto(b.dataset.pronto); }; });
+        corpo.querySelectorAll("[data-reabrir]").forEach(function (b) { b.onclick = function () { reabrir(b.dataset.reabrir); }; });
+      }
+      async function atualizarDepois() { try { await carregar(); } catch (e) {} if (document.getElementById("cdmFundo")) desenharOficina(); }
+      async function marcarPronto(id) {
+        var r = oficinaDeHoje().filter(function (x) { return x.id === id; })[0];
+        if (!r || gravando) return;
+        var d = await dialogoPronto(r);
+        if (!d) return;
+        gravando = true;
+        try {
+          await bd("PATCH", "lavagens/" + r.dia + "/" + id, { concluidoTs: Date.now(), chave: d.chave });
+          if (d.foto) {
+            await bd("PUT", "oficinafotos/" + id + "/" + novoId(), { src: d.foto, tipo: "chave", ts: Date.now() });
+            await bd("PATCH", "lavagens/" + r.dia + "/" + id, { nChave: 1 });
+          }
+          toast("Pronto · " + r.placa);
+        } catch (e) { toast(e.message); }
+        gravando = false;
+        await atualizarDepois();
+      }
+      async function reabrir(id) {
+        var r = oficinaDeHoje().filter(function (x) { return x.id === id; })[0];
+        if (!r || gravando) return;
+        if (!(await perguntar("Reabrir este carro?", r.placa + " voltará para \"em andamento\".", "Reabrir", "Cancelar"))) return;
+        gravando = true;
+        try { await bd("PATCH", "lavagens/" + r.dia + "/" + id, { concluidoTs: null }); toast("Reaberto · " + r.placa); }
+        catch (e) { toast(e.message); }
+        gravando = false;
+        await atualizarDepois();
+      }
+      fundo.querySelectorAll("[data-aba]").forEach(function (b) {
+        b.onclick = function () {
+          var of = b.dataset.aba === "of";
+          fundo.querySelectorAll("[data-aba]").forEach(function (x) { x.classList.toggle("on", x === b); });
+          q("#cdmAbaCad").style.display = of ? "none" : "";
+          q("#cdmAbaOfCorpo").style.display = of ? "" : "none";
+          if (of) desenharOficina();
+        };
+      });
+      desenharOficina();
+
+      // ----- Formulário -----
+      function pintarNomes() { fundo.querySelectorAll("#cdmNomes [data-n]").forEach(function (b) { b.classList.toggle("on", b.dataset.n === nome); }); }
+      function pintarTipos() {
+        fundo.querySelectorAll("#cdmTipos [data-t]").forEach(function (b) { b.classList.toggle("on", b.dataset.t === tipoSel); });
+        q("#cdmMarcBox").style.display = tipoSel === "novo" ? "block" : "none";
+        q("#cdmBoxFoto").style.display = tipoSel === "of" ? "block" : "none";
+      }
+      function pintarCores() { fundo.querySelectorAll("#cdmCores [data-c]").forEach(function (b) { b.classList.toggle("on", b.dataset.c === corSel); }); }
+      function pintarMarc() { fundo.querySelectorAll("#cdmMarc [data-m]").forEach(function (b) { b.classList.toggle("on", !!marc[b.dataset.m]); }); }
+      function galBox() {
+        q("#cdmGalBox").innerHTML = fotoBox ? '<div class="cdm-gf"><img src="' + fotoBox + '" alt="Foto do box"><button type="button" aria-label="Remover foto">×</button></div>' : "";
+        var x = q("#cdmGalBox").querySelector("button");
+        if (x) x.onclick = function () { fotoBox = ""; galBox(); };
+      }
+      function galAv() {
+        q("#cdmGalAv").innerHTML = fotosAv.map(function (f, i) { return '<div class="cdm-gf"><img src="' + f + '" alt="Avaria ' + (i + 1) + '"><button type="button" data-rm="' + i + '" aria-label="Remover foto">×</button></div>'; }).join("");
+        q("#cdmGalAv").querySelectorAll("[data-rm]").forEach(function (b) { b.onclick = function () { fotosAv.splice(Number(b.dataset.rm), 1); galAv(); }; });
+        q("#cdmMomento").classList.toggle("on", fotosAv.length > 0);
+        q("#cdmMomento").querySelectorAll("[data-mo]").forEach(function (b) { b.classList.toggle("on", b.dataset.mo === momento); });
+        q("#cdmStatusAv").textContent = fotosAv.length ? fotosAv.length + (fotosAv.length === 1 ? " foto pronta" : " fotos prontas") + " · serão salvas junto com o registro" : "";
+      }
+      pintarNomes(); pintarTipos(); pintarCores(); pintarMarc(); galBox(); galAv();
+
+      fundo.querySelectorAll("#cdmNomes [data-n]").forEach(function (b) { b.onclick = function () { nome = b.dataset.n; pintarNomes(); limparErro(); }; });
+      fundo.querySelectorAll("#cdmTipos [data-t]").forEach(function (b) { b.onclick = function () { tipoSel = b.dataset.t; pintarTipos(); limparErro(); }; });
+      fundo.querySelectorAll("#cdmCores [data-c]").forEach(function (b) { b.onclick = function () { corSel = b.dataset.c; pintarCores(); }; });
+      fundo.querySelectorAll("#cdmMarc [data-m]").forEach(function (b) { b.onclick = function () { marc[b.dataset.m] = !marc[b.dataset.m]; pintarMarc(); }; });
+      q("#cdmMomento").querySelectorAll("[data-mo]").forEach(function (b) { b.onclick = function () { momento = b.dataset.mo; galAv(); }; });
+      q("#cdmPlaca").addEventListener("input", function () { var p = q("#cdmPlaca"); p.value = p.value.replace(/[^a-zA-Z0-9]/g, "").toUpperCase().slice(0, 7); });
+
+      q("#cdmBtnBox").onclick = function () { q("#cdmArqBox").click(); };
+      q("#cdmArqBox").onchange = async function () {
+        var a = q("#cdmArqBox").files[0]; q("#cdmArqBox").value = "";
+        if (!a) return;
+        try { fotoBox = await comprimir(a, 900, 0.62); galBox(); } catch (e) { toast("Não consegui ler a foto"); }
+      };
+      q("#cdmBtnAv").onclick = function () { q("#cdmArqAv").click(); };
+      q("#cdmArqAv").onchange = async function () {
+        var arquivos = Array.prototype.slice.call(q("#cdmArqAv").files || []);
+        q("#cdmArqAv").value = "";
+        if (!arquivos.length) return;
+        q("#cdmStatusAv").textContent = "Processando as fotos…";
+        for (var i = 0; i < arquivos.length; i++) {
+          if (fotosAv.length >= MAX_AV) { toast("Máximo de " + MAX_AV + " fotos por registro"); break; }
+          try { fotosAv.push(await comprimir(arquivos[i], 800, 0.7)); galAv(); }
+          catch (e) { toast("Não foi possível ler uma das fotos"); }
+        }
+        galAv();
+      };
+
+      q("#cdmX").onclick = function () { fechar(); };
+      q("#cdmCancelar").onclick = function () { fechar(); };
+      fundo.addEventListener("click", function (e) { if (e.target === fundo) fechar(); });
+
+      // ----- Salvar -----
+      q("#cdmSalvar").onclick = async function () {
+        if (gravando) return;
+        limparErro();
+        var carro = q("#cdmCarro").value.trim();
+        var placa = q("#cdmPlaca").value.trim().toUpperCase();
+        var obs = q("#cdmObs").value.trim();
+        if (!nome) { mostrarErro("Escolha o seu nome."); return; }
+        if (liberados.indexOf(nome) < 0) { mostrarErro("Este nome não está liberado para cadastrar."); return; }
+        if (!tipoSel) { mostrarErro("Escolha o tipo do veículo."); return; }
+        if (!carro) { mostrarErro("Digite o modelo do carro."); q("#cdmCarro").focus(); return; }
+        if (placa.length < 4) { mostrarErro("Digite no mínimo 4 caracteres da placa ou chassi."); q("#cdmPlaca").focus(); return; }
+
+        var canonico = MODELOS_BYD.filter(function (m) { return norm(m) === norm(carro); })[0];
+        if (canonico) carro = canonico;
+        var tipoFinal = tipoSel;
+        if (!canonico && tipoFinal !== "outros") {
+          var comoOutros = await perguntar("Modelo fora da lista", 'O modelo "' + carro + '" não está na lista da BYD.', 'Salvar como "Outros"', 'Manter "' + TIPOS[tipoSel] + '"');
+          if (comoOutros) tipoFinal = "outros";
+        }
+
+        var agora = Date.now(); // a contagem começa no toque em Salvar
+        var btn = q("#cdmSalvar");
+        gravando = true; btn.disabled = true;
+        var extra = {};
+        if (fotosAv.length) {
+          btn.textContent = "Enviando fotos…";
+          var idAv = "avaria_" + (placa.replace(/[^A-Z0-9]/g, "") || "SEMPLACA") + "_" + sessao;
+          var base = {
+            placaVeiculo: placa,
+            nomeLavador: nome,
+            tipo: momento === "saida" ? "Saída (Depois da Lavagem)" : "Entrada (Antes da Lavagem)",
+            timestamp: agora,
+            dataHora: new Date(agora).toLocaleString("pt-BR", { timeZone: FUSO }),
+            fotos: fotosAv
+          };
+          try {
+            await enviarAvaria(idAv, base, { carro: carro, cor: corSel, servico: TIPOS[tipoFinal] || tipoFinal, observacao: obs, origem: "painel-colaborador", dia: hojeOperacional() });
+            extra = { comAvaria: true, avariaId: idAv };
+          } catch (e) {
+            gravando = false; btn.disabled = false; btn.textContent = "Salvar veículo";
+            mostrarErro(e.message + " O registro ainda NÃO foi salvo. Toque em Salvar para tentar de novo.");
+            return;
+          }
+        }
+        var ehNovo = tipoFinal === "novo";
+        var registro = Object.assign({
+          nome: nome, tipo: tipoFinal, carro: carro, placa: placa, cor: corSel,
+          pelicula: ehNovo && !!marc.pelicula, polimento: ehNovo && !!marc.polimento,
+          foraListagem: ehNovo && !!marc.foraListagem, substituido: ehNovo && !!marc.substituido,
+          observacao: obs, ts: agora, cadastradoNoPainel: true
+        }, extra);
+        try {
+          var dia = hojeOperacional();
+          var res = await bd("POST", "lavagens/" + dia, registro);
+          if (tipoFinal === "of" && fotoBox && res && res.name) {
+            try {
+              await bd("PUT", "oficinafotos/" + res.name + "/" + novoId(), { src: fotoBox, tipo: "box", ts: Date.now() });
+              await bd("PATCH", "lavagens/" + dia + "/" + res.name, { nBox: 1 });
+            } catch (e) { toast("Carro salvo, mas a foto do box não foi enviada"); }
+          }
+          try { localStorage.setItem("cadastro-nome:v1", nome); } catch (e) {}
+          gravando = false;
+          fechar(true);
+          toast("Salvo · " + TIPOS[tipoFinal] + " · " + placa);
+          carregar();
+        } catch (e) {
+          gravando = false; btn.disabled = false; btn.textContent = "Salvar veículo";
+          mostrarErro(e.message);
+        }
+      };
+    }
+
+    garantirBotao();
+    lerLiberados();
+    setInterval(lerLiberados, 15000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) lerLiberados(); });
+  } catch (err) { try { console.warn("Bloco cadastrar veículo indisponível:", err); } catch (_) {} }
+})();
+</script>
+
 </body>
 </html>
