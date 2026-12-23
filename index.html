@@ -471,7 +471,8 @@
     Felipe: "#0f766e",
     Marcos: "#be185d",
     Jonathan: "#4338ca",
-    Danilo: "#c2410c"
+    Danilo: "#c2410c",
+    "Equipe da BR": "#a16207"
   };
   const TIPOS = { novo: "Carro novo", of: "Oficina", teste: "Test drive", show: "Showroom", outros: "Outros" };
   const COR_TIPO = { novo: "#1b7f4b", of: "#b3382c", teste: "#b86e00", show: "#1f5fbf", outros: "#6b7280" };
@@ -1481,6 +1482,23 @@
       });
     }
 
+    // ----- Convite individual: uma pessoa cadastra pelo link dela, sem login -----
+    var convite = null, porConvite = false;
+    function guardado(k, v) { try { if (v !== undefined) localStorage.setItem(k, v); return localStorage.getItem(k) || ""; } catch (e) { return v || ""; } }
+    var doLink = /[#&]convite=([a-z0-9]+)/i.exec(location.hash), codigo = guardado("convite:v1");
+    if (doLink) { codigo = doLink[1]; guardado("convite:v1", codigo); try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} }
+    var aparelho = guardado("aparelho:v1") || guardado("aparelho:v1", Math.random().toString(36).slice(2) + Date.now().toString(36));
+
+    async function lerConvite() {
+      if (!codigo) return;
+      try {
+        var r = await fetch(DB + "/planilha/convite.json?_=" + Date.now(), { cache: "no-store" });
+        if (!r.ok) return;
+        var j = await r.json();
+        convite = j && j.codigo === codigo && (!j.aparelho || j.aparelho === aparelho) ? j : null;
+      } catch (e) {}
+    }
+
     function garantirBotao() {
       var caixa = document.getElementById("cadBox");
       if (!caixa) {
@@ -1490,7 +1508,7 @@
         caixa.id = "cadBox";
         barra.parentNode.insertBefore(caixa, barra);
       }
-      if (!liberados.length) { caixa.innerHTML = ""; return; }
+      if (!liberados.length && !convite) { caixa.innerHTML = ""; return; }
       if (!caixa.firstChild) {
         caixa.innerHTML = '<button type="button" class="cad-abrir" id="cadAbrir">＋ Cadastrar veículo <small>Cadastro e carros prontos</small></button>';
         caixa.querySelector("#cadAbrir").onclick = abrirJanela;
@@ -1498,13 +1516,16 @@
     }
 
     async function lerLiberados() {
+      await lerConvite();
+      garantirBotao();
+      if (porConvite && !convite && painel) painel.fechar(true);
       try {
         var r = await fetch(DB + "/planilha/cadastro.json?_=" + Date.now(), { cache: "no-store" });
         if (!r.ok) return;
         var j = await r.json();
         liberados = (j && Array.isArray(j.nomes)) ? j.nomes.filter(function (n) { return EQUIPE[n]; }) : [];
         garantirBotao();
-        if (!liberados.length && painel) painel.fechar(true);
+        if (!liberados.length && !convite && painel) painel.fechar(true);
       } catch (e) {}
     }
 
@@ -1519,10 +1540,14 @@
     }
 
     function abrirJanela() {
-      if (!liberados.length || document.getElementById("cdmFundo")) return;
+      if ((!liberados.length && !convite) || document.getElementById("cdmFundo")) return;
+      porConvite = !!convite;
+      var nomesTela = porConvite ? Object.keys(EQUIPE) : liberados;
+      // o link passa a valer só neste aparelho
+      if (porConvite && !convite.aparelho) bd("PATCH", "planilha/convite", { aparelho: aparelho }).catch(function () {});
       var lembrado = "";
       try { lembrado = localStorage.getItem("cadastro-nome:v1") || ""; } catch (e) {}
-      var nome = liberados.indexOf(lembrado) >= 0 ? lembrado : (liberados.length === 1 ? liberados[0] : "");
+      var nome = porConvite ? "" : liberados.indexOf(lembrado) >= 0 ? lembrado : (liberados.length === 1 ? liberados[0] : "");
       var tipoSel = "", corSel = "", momento = "entrada", fotosAv = [], fotoBox = "";
       var marc = { pelicula: false, polimento: false, foraListagem: false, substituido: false };
       var sessao = Date.now() + "_" + Math.random().toString(36).slice(2, 6);
@@ -1535,9 +1560,9 @@
           '<div class="cdm-topo"><h3 id="cdmTitulo">Veículos</h3><button type="button" id="cdmX" aria-label="Fechar">✕</button></div>' +
           '<div class="cdm-abas"><button type="button" data-aba="cad" class="on">Cadastrar</button><button type="button" data-aba="of" id="cdmAbaOf">Carros de oficina</button></div>' +
           '<div class="cdm-corpo" id="cdmAbaCad">' +
-            '<span class="cdm-rot" style="margin-top:10px">Quem está cadastrando?</span>' +
+            '<span class="cdm-rot" style="margin-top:10px">' + (porConvite ? "Quem vai lavar?" : "Quem está cadastrando?") + '</span>' +
             '<div class="cdm-chips" id="cdmNomes">' +
-              liberados.map(function (n) { return '<button type="button" data-n="' + esc(n) + '" style="--c:' + EQUIPE[n] + '">' + esc(n) + '</button>'; }).join("") +
+              nomesTela.map(function (n) { return '<button type="button" data-n="' + esc(n) + '" style="--c:' + EQUIPE[n] + '">' + esc(n) + '</button>'; }).join("") +
             '</div>' +
             '<span class="cdm-rot">Tipo do veículo</span>' +
             '<div class="cdm-tipos" id="cdmTipos">' +
@@ -1716,8 +1741,9 @@
         var carro = q("#cdmCarro").value.trim();
         var placa = q("#cdmPlaca").value.trim().toUpperCase();
         var obs = q("#cdmObs").value.trim();
-        if (!nome) { mostrarErro("Escolha o seu nome."); return; }
-        if (liberados.indexOf(nome) < 0) { mostrarErro("Este nome não está liberado para cadastrar."); return; }
+        if (!nome) { mostrarErro(porConvite ? "Escolha quem vai lavar." : "Escolha o seu nome."); return; }
+        if (porConvite) { await lerConvite(); if (!convite) { mostrarErro("Seu acesso foi retirado."); return; } }
+        else if (liberados.indexOf(nome) < 0) { mostrarErro("Este nome não está liberado para cadastrar."); return; }
         if (!tipoSel) { mostrarErro("Escolha o tipo do veículo."); return; }
         if (!carro) { mostrarErro("Digite o modelo do carro."); q("#cdmCarro").focus(); return; }
         if (placa.length < 4) { mostrarErro("Digite no mínimo 4 caracteres da placa ou chassi."); q("#cdmPlaca").focus(); return; }
@@ -1755,6 +1781,7 @@
           }
         }
         var ehNovo = tipoFinal === "novo";
+        if (porConvite) extra.cadastradoPor = convite.nome;
         var registro = Object.assign({
           nome: nome, tipo: tipoFinal, carro: carro, placa: placa, cor: corSel,
           pelicula: ehNovo && !!marc.pelicula, polimento: ehNovo && !!marc.polimento,
@@ -1770,7 +1797,7 @@
               await bd("PATCH", "lavagens/" + dia + "/" + res.name, { nBox: 1 });
             } catch (e) { toast("Carro salvo, mas a foto do box não foi enviada"); }
           }
-          try { localStorage.setItem("cadastro-nome:v1", nome); } catch (e) {}
+          if (!porConvite) guardado("cadastro-nome:v1", nome);
           gravando = false;
           fechar(true);
           toast("Salvo · " + TIPOS[tipoFinal] + " · " + placa);
